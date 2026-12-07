@@ -52,10 +52,14 @@ jobs:
         working-directory: contracts
         # stellar contract build is the canonical command from the official docs.
         # It compiles --release --target wasm32v1-none and strips the output.
-        # Requires Stellar CLI to be installed on the runner.
-        # Install with: cargo install --locked stellar-cli@28.1.0
         run: |
-          cargo install --locked stellar-cli --version 28.1.0
+          curl --fail --silent --show-error --location \
+            https://github.com/stellar/stellar-cli/releases/download/v30.0.1/stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz \
+            --output /tmp/stellar-cli.tar.gz
+          echo "48c70074020e09af0a3ebbd2bf62d53c9aec47935e49a112d3cd90fb4e37658f  /tmp/stellar-cli.tar.gz" | sha256sum --check
+          tar --extract --gzip --file /tmp/stellar-cli.tar.gz --directory /tmp
+          sudo install --mode 0755 /tmp/stellar /usr/local/bin/stellar
+          stellar --version
           stellar contract build
 
   # ──────────────────────────────────────────────────────────────────────────
