@@ -37,8 +37,9 @@ receiving the forfeit) but does not eliminate indirect collusion.
 
 ## 4. Absent or hostile mentor
 
-If the mentor never calls `accept_plan`, the plan stays in `AwaitingMentor` and the
-learner can cancel to recover the full stake. Once the plan is `Active`, a mentor who
+If the mentor never calls `accept_plan` while a full review window remains, or waits until
+less than that window remains, the plan stays in `AwaitingMentor` and the learner can cancel
+to recover the full stake. Once the plan is `Active`, a mentor who
 goes silent is handled by `claim_unreviewed`, which anyone can call after the review
 window. A hostile mentor who keeps rejecting (see §1) cannot be overridden by the
 contract; resolution depends on the review window expiring.

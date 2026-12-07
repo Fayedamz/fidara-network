@@ -14,7 +14,7 @@ webapp/.env
 .vscode/
 .idea/
 
-# Kiro IDE session data
+# Local editor data
 .kiro/
 
 # OS-generated files

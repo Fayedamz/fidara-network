@@ -72,10 +72,13 @@ Submitted → Verified (via claim_unreviewed, after review window)
 
 ### 2. `accept_plan(plan_id)`
 - **Caller:** Mentor (requires auth)
-- **Preconditions:** Plan is `AwaitingMentor`; current ledger ≤ `deadline_ledger`.
+- **Preconditions:** Plan is `AwaitingMentor`; current ledger ≤ `deadline_ledger`; at least
+  `review_window_ledgers` remain before the deadline.
 - **Effect:** Plan → `Active`. Milestone actions now enabled.
-- **Time:** If the mentor never accepts before the deadline, the learner can cancel and recover the stake.
-- **Cheats blocked:** Only the named mentor can accept; accepting after the deadline is rejected.
+- **Time:** If the mentor never accepts with a full review window remaining, the learner can
+  cancel and recover the stake.
+- **Cheats blocked:** Only the named mentor can accept; accepting after the deadline or too
+  late to leave the agreed review window is rejected.
 
 ### 3. `cancel_plan(plan_id)`
 - **Caller:** Learner (requires auth)
