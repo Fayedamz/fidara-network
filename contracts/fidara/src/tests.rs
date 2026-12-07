@@ -8,8 +8,8 @@ use soroban_sdk::{
 
 use crate::{
     contract::{
-        Accepted, Cancelled, Extended, FidaraContract, FidaraContractClient, Rejected,
-        MIN_REVIEW_WINDOW_LEDGERS,
+        Accepted, Cancelled, Created, Extended, FidaraContract, FidaraContractClient, Forfeited,
+        Rejected, Released, MIN_REVIEW_WINDOW_LEDGERS,
     },
     errors::FidaraError,
     types::{MilestoneStatus, PlanStatus},
@@ -1053,13 +1053,35 @@ fn test_mixed_verify_forfeit_completes() {
 fn test_event_plan_created() {
     let t = TestEnv::new();
     let client = t.client();
+    let deadline = t.ledger() + MIN_REVIEW_WINDOW_LEDGERS + 10_000;
     // Before creation: zero events.
     assert_eq!(t.env.events().all().events().len(), 0);
-    let _id = t.awaiting_plan(&client);
-    // After creation: at least one event (PlanCreated).
+    let id = client.create_plan(
+        &t.learner,
+        &t.mentor,
+        &t.token,
+        &300,
+        &3,
+        &MIN_REVIEW_WINDOW_LEDGERS,
+        &deadline,
+        &t.forfeit,
+    );
+    // The final event is the enriched typed created event.
     assert!(
         t.env.events().all().events().len() >= 1,
         "no events after create_plan"
+    );
+    assert_eq!(
+        t.env.events().all().events().last().unwrap(),
+        &Created {
+            plan_id: id,
+            learner: t.learner.clone(),
+            mentor: t.mentor.clone(),
+            token: t.token.clone(),
+            stake: 300,
+            deadline,
+        }
+        .to_xdr(&t.env, &t.fidara)
     );
 }
 
@@ -1147,6 +1169,15 @@ fn test_event_milestone_auto_released() {
         after_count > before_count,
         "no new events after claim_unreviewed"
     );
+    assert_eq!(
+        t.env.events().all().events().last().unwrap(),
+        &Released {
+            plan_id: id,
+            index: 0,
+            share: 100,
+        }
+        .to_xdr(&t.env, &t.fidara)
+    );
 }
 
 #[test]
@@ -1161,6 +1192,16 @@ fn test_event_milestone_forfeited() {
     assert!(
         after_count > before_count,
         "no new events after forfeit_milestone"
+    );
+    assert_eq!(
+        t.env.events().all().events().last().unwrap(),
+        &Forfeited {
+            plan_id: id,
+            index: 0,
+            share: 100,
+            recipient: t.forfeit.clone(),
+        }
+        .to_xdr(&t.env, &t.fidara)
     );
 }
 
