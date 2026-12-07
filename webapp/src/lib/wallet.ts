@@ -7,7 +7,7 @@
 
 import {
   isConnected,
-  getPublicKey,
+  getAddress,
   signTransaction,
   setAllowed,
 } from "@stellar/freighter-api";
@@ -23,13 +23,16 @@ export interface WalletState {
  */
 export async function checkFreighter(): Promise<WalletState> {
   try {
-    const connected = await isConnected();
-    if (!connected) {
+    const connection = await isConnected();
+    if (!connection.isConnected) {
       return { connected: false, publicKey: null, error: "Freighter extension not found." };
     }
     try {
-      const publicKey = await getPublicKey();
-      return { connected: true, publicKey, error: null };
+      const address = await getAddress();
+      if (address.error || !address.address) {
+        return { connected: false, publicKey: null, error: "Wallet locked or no account selected." };
+      }
+      return { connected: true, publicKey: address.address, error: null };
     } catch {
       return { connected: false, publicKey: null, error: "Wallet locked or no account selected." };
     }
@@ -44,7 +47,10 @@ export async function checkFreighter(): Promise<WalletState> {
  */
 export async function connectWallet(): Promise<WalletState> {
   try {
-    await setAllowed();
+    const permission = await setAllowed();
+    if (permission.error || !permission.isAllowed) {
+      throw new Error(permission.error?.message ?? "Wallet permission was not granted.");
+    }
     return checkFreighter();
   } catch (e) {
     return { connected: false, publicKey: null, error: String(e) };
@@ -62,9 +68,9 @@ export async function signXdr(
   xdr: string,
   network = "Test SDF Network ; September 2015"
 ): Promise<string> {
-  const signedXdr = await signTransaction(xdr, { networkPassphrase: network });
-  if (typeof signedXdr !== "string") {
+  const response = await signTransaction(xdr, { networkPassphrase: network });
+  if (response.error || !response.signedTxXdr) {
     throw new Error("Unexpected response from Freighter signTransaction");
   }
-  return signedXdr;
+  return response.signedTxXdr;
 }

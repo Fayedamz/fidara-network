@@ -105,8 +105,8 @@ export async function createPlan(
     nativeToScVal(params.deadlineLedger, { type: "u32" }),
     new Address(params.forfeitRecipient).toScVal(),
   ]);
-  // The contract returns u64; Long.js instances from xdr.Uint64 support .toString().
-  return BigInt(result.u64().toString());
+  // The contract returns u64; SDK 17 exposes the typed bigint property.
+  return scValU64(result);
 }
 
 export async function submitMilestone(
@@ -234,35 +234,35 @@ export async function getPlan(planId: bigint): Promise<Plan> {
  */
 function int128PartsToBigInt(parts: xdr.Int128Parts): bigint {
   // Long.js .toString() returns the correct decimal representation.
-  const hi = BigInt(parts.hi().toString());
-  const lo = BigInt(parts.lo().toString());
+  const hi = parts.hi;
+  const lo = parts.lo;
   // Reconstruct: hi is the upper 64 signed bits, lo is the lower 64 unsigned bits.
   return (hi << 64n) | lo;
 }
 
 function scValToPlan(val: xdr.ScVal): Plan {
-  const map = val.map() ?? [];
+  const map = scValMap(val);
   const get = (key: string): xdr.ScVal => {
-    const entry = map.find((e) => e.key().sym() === key);
+    const entry = map.find((e) => e.key.type === "scvSymbol" && e.key.sym.toString() === key);
     if (!entry) throw new Error(`Missing field: ${key}`);
-    return entry.val();
+    return entry.val;
   };
 
-  const milestonesVec = get("milestones").vec() ?? [];
+  const milestonesVec = scValVec(get("milestones"));
 
   return {
-    id: BigInt(get("id").u64().toString()),
+    id: scValU64(get("id")),
     learner: Address.fromScVal(get("learner")).toString(),
     mentor: Address.fromScVal(get("mentor")).toString(),
     token: Address.fromScVal(get("token")).toString(),
-    stake_amount: int128PartsToBigInt(get("stake_amount").i128()),
-    milestone_count: get("milestone_count").u32(),
-    deadline_ledger: get("deadline_ledger").u32(),
-    review_window_ledgers: get("review_window_ledgers").u32(),
+    stake_amount: int128PartsToBigInt(scValI128(get("stake_amount"))),
+    milestone_count: scValU32(get("milestone_count")),
+    deadline_ledger: scValU32(get("deadline_ledger")),
+    review_window_ledgers: scValU32(get("review_window_ledgers")),
     forfeit_recipient: Address.fromScVal(get("forfeit_recipient")).toString(),
     // PlanStatus is a Soroban enum — the SCVal is a vec with one sym entry.
     status: ((): import("../types/contract").PlanStatus => {
-      const sym = get("status").vec()?.[0].sym() ?? "AwaitingMentor";
+      const sym = scValSymbol(scValVec(get("status"))[0]);
       if (sym === "Completed") return "Completed";
       if (sym === "Cancelled") return "Cancelled";
       if (sym === "Active") return "Active";
@@ -273,17 +273,47 @@ function scValToPlan(val: xdr.ScVal): Plan {
 }
 
 function scValToMilestone(val: xdr.ScVal): import("../types/contract").Milestone {
-  const map = val.map() ?? [];
+  const map = scValMap(val);
   const get = (key: string): xdr.ScVal => {
-    const entry = map.find((e) => e.key().sym() === key);
+    const entry = map.find((e) => e.key.type === "scvSymbol" && e.key.sym.toString() === key);
     if (!entry) throw new Error(`Missing milestone field: ${key}`);
-    return entry.val();
+    return entry.val;
   };
   // MilestoneStatus is a Soroban enum — SCVal vec with one sym.
-  const statusSym = get("status").vec()?.[0].sym() ?? "Pending";
+  const statusSym = scValSymbol(scValVec(get("status"))[0]) || "Pending";
   return {
     status: statusSym as import("../types/contract").MilestoneStatus,
-    submitted_at: get("submitted_at").u32(),
-    share: int128PartsToBigInt(get("share").i128()),
+    submitted_at: scValU32(get("submitted_at")),
+    share: int128PartsToBigInt(scValI128(get("share"))),
   };
+}
+
+function scValMap(val: xdr.ScVal): xdr.ScMapEntry[] {
+  if (val.type !== "scvMap") throw new Error("Expected map SCVal");
+  return val.map ?? [];
+}
+
+function scValVec(val: xdr.ScVal): xdr.ScVal[] {
+  if (val.type !== "scvVec") throw new Error("Expected vector SCVal");
+  return val.vec ?? [];
+}
+
+function scValU64(val: xdr.ScVal): bigint {
+  if (val.type !== "scvU64") throw new Error("Expected u64 SCVal");
+  return val.u64;
+}
+
+function scValU32(val: xdr.ScVal): number {
+  if (val.type !== "scvU32") throw new Error("Expected u32 SCVal");
+  return val.u32;
+}
+
+function scValI128(val: xdr.ScVal): xdr.Int128Parts {
+  if (val.type !== "scvI128") throw new Error("Expected i128 SCVal");
+  return val.i128;
+}
+
+function scValSymbol(val: xdr.ScVal | undefined): string {
+  if (!val || val.type !== "scvSymbol") return "";
+  return val.sym.toString();
 }
