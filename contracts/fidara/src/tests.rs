@@ -368,6 +368,27 @@ fn test_accept_plan_not_after_deadline() {
 }
 
 #[test]
+fn test_accept_plan_at_review_window_boundary_succeeds() {
+    let t = TestEnv::new();
+    let client = t.client();
+    let id = t.awaiting_plan(&client);
+    t.advance(10_000);
+    client.accept_plan(&id);
+    assert_eq!(client.get_plan(&id).status, PlanStatus::Active);
+}
+
+#[test]
+fn test_accept_plan_one_ledger_before_review_window_boundary_fails() {
+    let t = TestEnv::new();
+    let client = t.client();
+    let id = t.awaiting_plan(&client);
+    let plan = client.get_plan(&id);
+    t.advance(plan.deadline_ledger - t.ledger() - plan.review_window_ledgers + 1);
+    let err = client.try_accept_plan(&id).unwrap_err().unwrap();
+    assert_eq!(err, FidaraError::AcceptedTooLate.into());
+}
+
+#[test]
 fn test_accept_cancelled_plan_fails() {
     let t = TestEnv::new();
     let client = t.client();

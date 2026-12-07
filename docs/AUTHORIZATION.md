@@ -24,9 +24,9 @@ checks, preconditions, possible errors, and the event emitted on success.
 |-------|-------|
 | **Caller** | The mentor named in the plan |
 | **Auth checked** | `plan.mentor.require_auth()` |
-| **Preconditions** | Plan exists; plan is `AwaitingMentor`; current ledger ≤ `deadline_ledger` |
+| **Preconditions** | Plan exists; plan is `AwaitingMentor`; current ledger ≤ `deadline_ledger`; `deadline_ledger - current_ledger ≥ review_window_ledgers` |
 | **Effect** | Plan transitions to `Active`; milestone actions are now enabled |
-| **Errors** | `PlanNotFound`, `PlanNotAwaitingMentor`, `DeadlinePassed` |
+| **Errors** | `PlanNotFound`, `PlanNotAwaitingMentor`, `DeadlinePassed`, `AcceptedTooLate` |
 | **Event** | `(fidara, accepted)` → `plan_id` |
 
 ---

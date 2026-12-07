@@ -40,4 +40,6 @@ pub enum FidaraError {
     ReviewWindowTooShort = 17,
     /// The plan is not in AwaitingMentor status (required for accept/cancel).
     PlanNotAwaitingMentor = 18,
+    /// Acceptance would leave less than the agreed review window before the deadline.
+    AcceptedTooLate = 19,
 }

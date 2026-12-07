@@ -146,6 +146,7 @@ impl FidaraContract {
     /// - `PlanNotFound`
     /// - `PlanNotAwaitingMentor` if the plan is not in AwaitingMentor status
     /// - `DeadlinePassed` if the deadline has already passed
+    /// - `AcceptedTooLate` if less than the review window remains before the deadline
     pub fn accept_plan(env: Env, plan_id: u64) -> Result<(), FidaraError> {
         let mut plan = storage::load_plan(&env, plan_id).ok_or(FidaraError::PlanNotFound)?;
         plan.mentor.require_auth();
@@ -155,6 +156,14 @@ impl FidaraContract {
         }
         if env.ledger().sequence() > plan.deadline_ledger {
             return Err(FidaraError::DeadlinePassed);
+        }
+        if env
+            .ledger()
+            .sequence()
+            .saturating_add(plan.review_window_ledgers)
+            > plan.deadline_ledger
+        {
+            return Err(FidaraError::AcceptedTooLate);
         }
 
         plan.status = PlanStatus::Active;
