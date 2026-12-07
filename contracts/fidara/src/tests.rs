@@ -1,17 +1,20 @@
 #![cfg(test)]
 
 use soroban_sdk::{
-    symbol_short,
     testutils::{Address as _, Events as _, Ledger, LedgerInfo},
     token::{Client as TokenClient, StellarAssetClient},
-    Address, Env, IntoVal, TryFromVal,
+    Address, Env,
 };
 
 use crate::{
-    contract::{FidaraContract, FidaraContractClient, MIN_REVIEW_WINDOW_LEDGERS},
+    contract::{
+        Accepted, Cancelled, Extended, FidaraContract, FidaraContractClient, Rejected,
+        MIN_REVIEW_WINDOW_LEDGERS,
+    },
     errors::FidaraError,
     types::{MilestoneStatus, PlanStatus},
 };
+use soroban_sdk::Event;
 
 // ---------------------------------------------------------------------------
 // Test helpers
@@ -50,7 +53,7 @@ impl TestEnv {
         }
     }
 
-    fn client(&self) -> FidaraContractClient {
+    fn client(&self) -> FidaraContractClient<'_> {
         FidaraContractClient::new(&self.env, &self.fidara)
     }
 
@@ -1051,11 +1054,11 @@ fn test_event_plan_created() {
     let t = TestEnv::new();
     let client = t.client();
     // Before creation: zero events.
-    assert_eq!(t.env.events().all().len(), 0);
+    assert_eq!(t.env.events().all().events().len(), 0);
     let _id = t.awaiting_plan(&client);
     // After creation: at least one event (PlanCreated).
     assert!(
-        t.env.events().all().len() >= 1,
+        t.env.events().all().events().len() >= 1,
         "no events after create_plan"
     );
 }
@@ -1066,14 +1069,10 @@ fn test_event_plan_accepted() {
     let client = t.client();
     let id = t.awaiting_plan(&client);
     client.accept_plan(&id);
-    let events = t.env.events().all();
-    let event = events.get(events.len() - 1).unwrap();
-    assert_eq!(event.0, t.fidara);
     assert_eq!(
-        event.1,
-        (symbol_short!("fidara"), symbol_short!("accepted")).into_val(&t.env)
+        t.env.events().all(),
+        [Accepted { plan_id: id }.to_xdr(&t.env, &t.fidara)]
     );
-    assert_eq!(u64::try_from_val(&t.env, &event.2).unwrap(), id);
 }
 
 #[test]
@@ -1082,14 +1081,10 @@ fn test_event_plan_cancelled() {
     let client = t.client();
     let id = t.awaiting_plan(&client);
     client.cancel_plan(&id);
-    let events = t.env.events().all();
-    let event = events.get(events.len() - 1).unwrap();
-    assert_eq!(event.0, t.fidara);
     assert_eq!(
-        event.1,
-        (symbol_short!("fidara"), symbol_short!("cancelled")).into_val(&t.env)
+        t.env.events().all().events().last().unwrap(),
+        &Cancelled { plan_id: id }.to_xdr(&t.env, &t.fidara)
     );
-    assert_eq!(u64::try_from_val(&t.env, &event.2).unwrap(), id);
 }
 
 #[test]
@@ -1100,7 +1095,10 @@ fn test_event_milestone_submitted() {
     client.submit_milestone(&id, &0);
     // submit emits (plan_id, index) as data.
     let events = t.env.events().all();
-    assert!(!events.is_empty(), "no events found after submit_milestone");
+    assert!(
+        !events.events().is_empty(),
+        "no events found after submit_milestone"
+    );
 }
 
 #[test]
@@ -1109,9 +1107,9 @@ fn test_event_milestone_verified() {
     let client = t.client();
     let id = t.active_plan(&client);
     client.submit_milestone(&id, &0);
-    let before_count = t.env.events().all().len();
+    let before_count = t.env.events().all().events().len();
     client.verify_milestone(&id, &0);
-    let after_count = t.env.events().all().len();
+    let after_count = t.env.events().all().events().len();
     assert!(
         after_count > before_count,
         "no new events after verify_milestone"
@@ -1125,16 +1123,13 @@ fn test_event_milestone_rejected() {
     let id = t.active_plan(&client);
     client.submit_milestone(&id, &0);
     client.reject_milestone(&id, &0);
-    let events = t.env.events().all();
-    let event = events.get(events.len() - 1).unwrap();
-    assert_eq!(event.0, t.fidara);
     assert_eq!(
-        event.1,
-        (symbol_short!("fidara"), symbol_short!("rejected")).into_val(&t.env)
-    );
-    assert_eq!(
-        <(u64, u32)>::try_from_val(&t.env, &event.2).unwrap(),
-        (id, 0u32)
+        t.env.events().all().events().last().unwrap(),
+        &Rejected {
+            plan_id: id,
+            index: 0
+        }
+        .to_xdr(&t.env, &t.fidara)
     );
 }
 
@@ -1145,9 +1140,9 @@ fn test_event_milestone_auto_released() {
     let id = t.active_plan(&client);
     client.submit_milestone(&id, &0);
     t.advance(MIN_REVIEW_WINDOW_LEDGERS + 1);
-    let before_count = t.env.events().all().len();
+    let before_count = t.env.events().all().events().len();
     client.claim_unreviewed(&id, &0);
-    let after_count = t.env.events().all().len();
+    let after_count = t.env.events().all().events().len();
     assert!(
         after_count > before_count,
         "no new events after claim_unreviewed"
@@ -1160,9 +1155,9 @@ fn test_event_milestone_forfeited() {
     let client = t.client();
     let id = t.active_plan(&client);
     t.advance(MIN_REVIEW_WINDOW_LEDGERS + 10_001);
-    let before_count = t.env.events().all().len();
+    let before_count = t.env.events().all().events().len();
     client.forfeit_milestone(&id, &0);
-    let after_count = t.env.events().all().len();
+    let after_count = t.env.events().all().events().len();
     assert!(
         after_count > before_count,
         "no new events after forfeit_milestone"
@@ -1186,9 +1181,9 @@ fn test_event_plan_completed() {
     );
     client.accept_plan(&id);
     client.submit_milestone(&id, &0);
-    let before_count = t.env.events().all().len();
+    let before_count = t.env.events().all().events().len();
     client.verify_milestone(&id, &0);
-    let after_count = t.env.events().all().len();
+    let after_count = t.env.events().all().events().len();
     // verify_milestone emits both MilestoneVerified AND PlanCompleted.
     assert!(
         after_count >= before_count + 2,
@@ -1204,12 +1199,8 @@ fn test_event_plan_extended() {
     let client = t.client();
     let id = t.awaiting_plan(&client);
     client.extend_plan(&id);
-    let events = t.env.events().all();
-    let event = events.get(events.len() - 1).unwrap();
-    assert_eq!(event.0, t.fidara);
     assert_eq!(
-        event.1,
-        (symbol_short!("fidara"), symbol_short!("extended")).into_val(&t.env)
+        t.env.events().all(),
+        [Extended { plan_id: id }.to_xdr(&t.env, &t.fidara)]
     );
-    assert_eq!(u64::try_from_val(&t.env, &event.2).unwrap(), id);
 }

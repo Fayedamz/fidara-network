@@ -1,5 +1,5 @@
 [toolchain]
-# Minimum version required by soroban-sdk 22.x.
+# Minimum version required by soroban-sdk 30.0.0.
 # Source: rs-soroban-sdk Cargo.toml: rust-version = "1.91.0"
 # https://github.com/stellar/rs-soroban-sdk/blob/main/Cargo.toml
 channel = "1.93.0"

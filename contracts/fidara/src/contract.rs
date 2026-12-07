@@ -1,4 +1,4 @@
-use soroban_sdk::{contract, contractimpl, symbol_short, token, Address, Env, Symbol, Vec};
+use soroban_sdk::{contract, contractevent, contractimpl, token, Address, Env, Vec};
 
 use crate::{
     errors::FidaraError,
@@ -14,19 +14,72 @@ use crate::{
 pub const MIN_REVIEW_WINDOW_LEDGERS: u32 = 17_280;
 
 // =========================================================================
-// Event topic symbols — kept short (≤9 chars) to fit symbol_short!
+// Typed contract events. The static topics preserve the existing event names.
 // =========================================================================
-const TOPIC_FIDARA: Symbol = symbol_short!("fidara");
-const EV_CREATED: Symbol = symbol_short!("created");
-const EV_ACCEPTED: Symbol = symbol_short!("accepted");
-const EV_CANCELLED: Symbol = symbol_short!("cancelled");
-const EV_COMPLETED: Symbol = symbol_short!("completed");
-const EV_EXTENDED: Symbol = symbol_short!("extended");
-const EV_SUBMITTED: Symbol = symbol_short!("submitted");
-const EV_VERIFIED: Symbol = symbol_short!("verified");
-const EV_REJECTED: Symbol = symbol_short!("rejected");
-const EV_RELEASED: Symbol = symbol_short!("released");
-const EV_FORFEITED: Symbol = symbol_short!("forfeited");
+
+#[contractevent(data_format = "vec", topics = ["fidara", "created"])]
+pub struct Created {
+    pub plan_id: u64,
+    pub learner: Address,
+    pub mentor: Address,
+    pub token: Address,
+    pub stake: i128,
+    pub deadline: u32,
+}
+
+#[contractevent(data_format = "single-value", topics = ["fidara", "accepted"])]
+pub struct Accepted {
+    pub plan_id: u64,
+}
+
+#[contractevent(data_format = "single-value", topics = ["fidara", "cancelled"])]
+pub struct Cancelled {
+    pub plan_id: u64,
+}
+
+#[contractevent(data_format = "vec", topics = ["fidara", "submitted"])]
+pub struct Submitted {
+    pub plan_id: u64,
+    pub index: u32,
+}
+
+#[contractevent(data_format = "vec", topics = ["fidara", "verified"])]
+pub struct Verified {
+    pub plan_id: u64,
+    pub index: u32,
+    pub share: i128,
+}
+
+#[contractevent(data_format = "vec", topics = ["fidara", "rejected"])]
+pub struct Rejected {
+    pub plan_id: u64,
+    pub index: u32,
+}
+
+#[contractevent(data_format = "vec", topics = ["fidara", "released"])]
+pub struct Released {
+    pub plan_id: u64,
+    pub index: u32,
+    pub share: i128,
+}
+
+#[contractevent(data_format = "vec", topics = ["fidara", "forfeited"])]
+pub struct Forfeited {
+    pub plan_id: u64,
+    pub index: u32,
+    pub share: i128,
+    pub recipient: Address,
+}
+
+#[contractevent(data_format = "single-value", topics = ["fidara", "extended"])]
+pub struct Extended {
+    pub plan_id: u64,
+}
+
+#[contractevent(data_format = "single-value", topics = ["fidara", "completed"])]
+pub struct Completed {
+    pub plan_id: u64,
+}
 
 // =========================================================================
 // Contract
@@ -91,7 +144,7 @@ impl FidaraContract {
 
         // --- stake transfer ---------------------------------------------------
         let token_client = token::Client::new(&env, &token);
-        token_client.transfer(&learner, &env.current_contract_address(), &stake_amount);
+        token_client.transfer(&learner, env.current_contract_address(), &stake_amount);
 
         // --- build milestones -------------------------------------------------
         let base_share = stake_amount / milestone_count as i128;
@@ -131,8 +184,15 @@ impl FidaraContract {
         storage::set_next_id(&env, id + 1);
         storage::extend_instance_ttl(&env);
 
-        // Emit: topics = (fidara, created), data = plan_id
-        env.events().publish((TOPIC_FIDARA, EV_CREATED), id);
+        Created {
+            plan_id: id,
+            learner,
+            mentor,
+            token,
+            stake: stake_amount,
+            deadline: deadline_ledger,
+        }
+        .publish(&env);
 
         Ok(id)
     }
@@ -169,7 +229,7 @@ impl FidaraContract {
         plan.status = PlanStatus::Active;
         storage::save_plan(&env, &plan);
 
-        env.events().publish((TOPIC_FIDARA, EV_ACCEPTED), plan_id);
+        Accepted { plan_id }.publish(&env);
 
         Ok(())
     }
@@ -202,7 +262,7 @@ impl FidaraContract {
             &stake,
         );
 
-        env.events().publish((TOPIC_FIDARA, EV_CANCELLED), plan_id);
+        Cancelled { plan_id }.publish(&env);
 
         Ok(())
     }
@@ -230,8 +290,7 @@ impl FidaraContract {
         Self::set_milestone(&mut plan, index, milestone);
         storage::save_plan(&env, &plan);
 
-        env.events()
-            .publish((TOPIC_FIDARA, EV_SUBMITTED), (plan_id, index));
+        Submitted { plan_id, index }.publish(&env);
 
         Ok(())
     }
@@ -262,8 +321,12 @@ impl FidaraContract {
             &share,
         );
 
-        env.events()
-            .publish((TOPIC_FIDARA, EV_VERIFIED), (plan_id, index, share));
+        Verified {
+            plan_id,
+            index,
+            share,
+        }
+        .publish(&env);
 
         Ok(())
     }
@@ -287,8 +350,7 @@ impl FidaraContract {
         Self::set_milestone(&mut plan, index, milestone);
         storage::save_plan(&env, &plan);
 
-        env.events()
-            .publish((TOPIC_FIDARA, EV_REJECTED), (plan_id, index));
+        Rejected { plan_id, index }.publish(&env);
 
         Ok(())
     }
@@ -324,8 +386,12 @@ impl FidaraContract {
         );
 
         // auto-released = mentor was silent
-        env.events()
-            .publish((TOPIC_FIDARA, EV_RELEASED), (plan_id, index));
+        Released {
+            plan_id,
+            index,
+            share,
+        }
+        .publish(&env);
 
         Ok(())
     }
@@ -361,8 +427,13 @@ impl FidaraContract {
             &share,
         );
 
-        env.events()
-            .publish((TOPIC_FIDARA, EV_FORFEITED), (plan_id, index, share));
+        Forfeited {
+            plan_id,
+            index,
+            share,
+            recipient,
+        }
+        .publish(&env);
 
         Ok(())
     }
@@ -377,7 +448,7 @@ impl FidaraContract {
         storage::extend_plan_ttl(&env, plan_id);
         storage::extend_instance_ttl(&env);
 
-        env.events().publish((TOPIC_FIDARA, EV_EXTENDED), plan_id);
+        Extended { plan_id }.publish(&env);
 
         Ok(())
     }
@@ -421,7 +492,7 @@ impl FidaraContract {
         });
         if all_done {
             plan.status = PlanStatus::Completed;
-            env.events().publish((TOPIC_FIDARA, EV_COMPLETED), plan_id);
+            Completed { plan_id }.publish(env);
         }
     }
 }
