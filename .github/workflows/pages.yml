@@ -1,0 +1,56 @@
+name: Deploy web app to GitHub Pages
+
+on:
+  push:
+    branches: [demo-pass]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node.js 26
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: webapp/package-lock.json
+      - name: Install dependencies
+        working-directory: webapp
+        run: npm ci
+      - name: Build
+        working-directory: webapp
+        env:
+          VITE_BASE_PATH: /fidara-network/
+          VITE_NETWORK: testnet
+          VITE_CONTRACT_ID: CCJGJV55DY2DPPOUXFNFONH75EMXZ2BIJ4QBRIXSNEI5XXUWUPQ3CR5V
+          VITE_READONLY_ACCOUNT: GDAJKEDJS2YT2SZK6R3QVKNRA2DUUSC3ZF3NRWEGAHC32L5L42BJPLPV
+          VITE_BASE_LEDGER: "6137588"
+          VITE_BASE_TIMESTAMP_MS: "1796797960000"
+        run: npm run build
+      - name: Configure Pages
+        id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: webapp/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

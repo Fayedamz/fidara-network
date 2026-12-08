@@ -7,25 +7,17 @@ import { LearnerDashboard } from "./pages/LearnerDashboard";
 import { MentorPage } from "./pages/MentorPage";
 import "./index.css";
 
-// ---------------------------------------------------------------------------
-// Testnet guard — the app refuses to run on any other network.
-// CONTRACT_ID is a Soroban testnet address; if someone mis-deploys on mainnet
-// the constant will be wrong, but we also check the Freighter network in WalletBar.
-// ---------------------------------------------------------------------------
 const CONTRACT_NETWORK = import.meta.env.VITE_NETWORK ?? "testnet";
 if (CONTRACT_NETWORK !== "testnet") {
-  // Surface a hard error rather than silently proceeding on the wrong network.
   document.getElementById("root")!.innerHTML =
-    `<p style="color:red;padding:2rem">
-      This app only runs on Stellar <strong>Testnet</strong>.
-      Current VITE_NETWORK="${CONTRACT_NETWORK}".
-    </p>`;
+    `<p style="color:red;padding:2rem">This app only runs on Stellar <strong>Testnet</strong>. Current VITE_NETWORK="${CONTRACT_NETWORK}".</p>`;
   throw new Error(`Refusing to start: VITE_NETWORK="${CONTRACT_NETWORK}" is not testnet`);
 }
 
 function App() {
+  const basename = import.meta.env.BASE_URL.replace(/\/$/, "") || undefined;
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={basename}>
       <header className="app-header">
         <span className="logo">Fidara Network</span>
         <nav aria-label="Main navigation">
