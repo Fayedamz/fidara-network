@@ -26,9 +26,7 @@ import { signXdr } from "./wallet";
 export const TESTNET_RPC = "https://soroban-testnet.stellar.org";
 export const NETWORK_PASSPHRASE = Networks.TESTNET;
 
-// Replace with the deployed contract address after deployment.
-export const CONTRACT_ID: string =
-  import.meta.env.VITE_CONTRACT_ID ?? "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABSC4";
+export const CONTRACT_ID: string = import.meta.env.VITE_CONTRACT_ID ?? "";
 
 const rpc = new RpcServer(TESTNET_RPC);
 
@@ -195,7 +193,9 @@ export async function cancelPlan(
 export async function getPlan(planId: bigint): Promise<Plan> {
   const contract = new Contract(CONTRACT_ID);
   // A real Account instance is required by TransactionBuilder.
-  const dummyKey = "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN";
+  const dummyKey =
+    import.meta.env.VITE_READONLY_ACCOUNT ??
+    "GDAJKEDJS2YT2SZK6R3QVKNRA2DUUSC3ZF3NRWEGAHC32L5L42BJPLPV";
   let account: Account;
   try {
     account = await rpc.getAccount(dummyKey);
