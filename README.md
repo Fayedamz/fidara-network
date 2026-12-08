@@ -8,6 +8,8 @@ Commitment contracts for learning on Stellar. A learner stakes tokens against mi
 
 Live demo: https://Fayedamz.github.io/fidara-network/
 
+To interact with the demo:** install the Freighter wallet extension, switch it to Testnet, fund the account with the testnet friendbot, then connect it in the app. The screenshots above were captured without a wallet connected.
+
 The demo uses this deployed Fidara contract on Stellar Testnet:
 
 - Contract: `CCJGJV55DY2DPPOUXFNFONH75EMXZ2BIJ4QBRIXSNEI5XXUWUPQ3CR5V`
