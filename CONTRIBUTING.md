@@ -106,3 +106,8 @@ Open an issue on GitHub with:
 4. Environment (OS, browser, Rust version, Stellar CLI version).
 
 Security vulnerabilities should be reported privately — see [SECURITY.md](SECURITY.md).
+
+
+## Dependency findings
+
+Before opening a dependency update, run the project checks and inspect any reported advisory. Record the affected package, severity, and fixed version in the pull request. Do not suppress a high-severity finding without a written explanation and maintainer review.
